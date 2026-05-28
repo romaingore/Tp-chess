@@ -79,6 +79,40 @@ try {
 echo "\n=== Plateau après le roque ===\n";
 echo $game->getBoard()->render();
 
+echo "\n=== Test de la promotion ===\n";
+
+// Nouvelle partie pour tester la promotion
+$game2 = new Game();
+$game2->start();
+
+// On place un pion blanc directement en ligne 1 pour simuler qu'il est presque arrivé
+// Séquence : pion blanc avance de (6,0) → (4,0) → (3,0) noir passe → (2,0) → (1,0) noir passe → (0,0) promotion
+
+$moves = [
+    [new Position(6, 0), new Position(4, 0), "Blanc : pion a2 → a4"],
+    [new Position(1, 1), new Position(2, 1), "Noir : pion b7 → b6"],
+    [new Position(4, 0), new Position(3, 0), "Blanc : pion a4 → a3... non a4→a3"],
+    [new Position(2, 1), new Position(3, 1), "Noir : pion b6 → b5"],
+    [new Position(3, 0), new Position(2, 0), "Blanc : pion → a2"],
+    [new Position(3, 1), new Position(4, 1), "Noir : pion b5 → b4"],
+    [new Position(2, 0), new Position(1, 0), "Blanc : pion → a1... ligne 1"],
+    [new Position(4, 1), new Position(5, 1), "Noir : pion b4 → b3... non"],
+    [new Position(1, 0), new Position(0, 0), "Blanc : pion → PROMOTION !"],
+];
+
+foreach ($moves as [$from, $to, $label]) {
+    try {
+        $game2->play(new Move($from, $to));
+        echo $label . "\n";
+    } catch (ChessException $e) {
+        echo "Erreur : " . $e->getMessage() . "\n";
+    }
+}
+
+echo "\n=== Plateau après promotion ===\n";
+echo $game2->getBoard()->render();
+echo "(la case 0:0 doit afficher Q et non P)\n";
+
 echo "\n=== Test des erreurs métier ===\n";
 
 try {

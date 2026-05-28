@@ -9,6 +9,7 @@ use Chess\Src\Exception\NoPieceException;
 use Chess\Src\Exception\OccupiedByAllyException;
 use Chess\Src\Exception\WrongTurnException;
 use Chess\Src\Factory\PieceFactory;
+use Chess\Src\Piece\Piece;
 
 class Game
 {
@@ -41,6 +42,7 @@ class Game
     public function play(Move $move): void
     {
         $piece = $this->board->getPieceAt($move->getFrom());
+        $targetPiece = $this->board->getPieceAt($move->getTo());
 
         if ($piece === null) {
             throw new NoPieceException("Aucune pièce en " . $move->getFrom()->toKey());
@@ -55,7 +57,6 @@ class Game
             return;
 
         }
-        $targetPiece = $this->board->getPieceAt($move->getTo());
         if ($targetPiece !== null && $targetPiece->getColor() === $this->currentPlayer) {
             throw new OccupiedByAllyException("La case cible est occupée par une pièce alliée");
         }
@@ -65,6 +66,10 @@ class Game
         }
 
         $this->board->movePiece($move->getFrom(), $move->getTo());
+
+        if ($this->isPromotable($piece)) {
+            $this->promote($piece);
+        }
         $this->switchPlayer();
     }
 
@@ -147,5 +152,20 @@ class Game
             $this->board->movePiece($king->getPosition(), new Position($row, 2));
             $this->board->movePiece($rook->getPosition(), new Position($row, 3));
         }
+    }
+
+    private function isPromotable(Piece $piece): bool
+    {
+        return $piece->getType() === PieceType::PAWN
+            && ($piece->getPosition()->getRow() === 0 || $piece->getPosition()->getRow() === 7);
+    }
+
+    private function promote(Piece $piece): void
+    {
+        $piecePosition = $piece->getPosition();
+
+        $this->board->removePieceAt($piecePosition);
+        $queen = $this->pieceFactory->create(PieceType::QUEEN, $piece->getColor(), $piecePosition);
+        $this->board->placePiece($queen);
     }
 }
