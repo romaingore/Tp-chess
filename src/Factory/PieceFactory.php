@@ -15,6 +15,14 @@ use Chess\Src\Position;
 
 class PieceFactory
 {
+    /**
+     * Crée et retourne une instance de pièce correspondant au type, à la couleur et à la position donnés.
+     *
+     * @param PieceType  $type     Le type de pièce à instancier
+     * @param PieceColor $color    La couleur de la pièce à créer
+     * @param Position   $position La position initiale de la pièce
+     * @return Piece La pièce nouvellement créée
+     */
     public function create(PieceType $type, PieceColor $color, Position $position): Piece
     {
         return match ($type) {

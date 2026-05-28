@@ -18,6 +18,9 @@ class Game
     private PieceFactory $pieceFactory;
     private ?Position $enPassantTarget = null;
 
+    /**
+     * Initialise une nouvelle partie avec un plateau vide et les blancs comme joueur courant.
+     */
     public function __construct()
     {
         $this->board = new Board();
@@ -25,21 +28,46 @@ class Game
         $this->pieceFactory = new PieceFactory();
     }
 
+    /**
+     * Démarre la partie en plaçant toutes les pièces à leur position initiale.
+     *
+     * @return void
+     */
     public function start(): void
     {
         $this->setupPieces();
     }
 
+    /**
+     * Retourne le plateau de jeu courant.
+     *
+     * @return Board Le plateau de jeu
+     */
     public function getBoard(): Board
     {
         return $this->board;
     }
 
+    /**
+     * Retourne la couleur du joueur dont c'est le tour.
+     *
+     * @return PieceColor La couleur du joueur courant
+     */
     public function getCurrentPlayer(): PieceColor
     {
         return $this->currentPlayer;
     }
 
+    /**
+     * Exécute un mouvement pour le joueur courant après validation des règles.
+     *
+     * @param Move $move Le mouvement à jouer
+     * @return void
+     * @throws NoPieceException         Si aucune pièce ne se trouve à la position de départ
+     * @throws WrongTurnException       Si la pièce n'appartient pas au joueur courant
+     * @throws OccupiedByAllyException  Si la case cible est occupée par une pièce alliée
+     * @throws InvalidMoveException     Si le mouvement est invalide selon les règles de la pièce
+     */
     public function play(Move $move): void
     {
         $piece = $this->board->getPieceAt($move->getFrom());
@@ -86,6 +114,12 @@ class Game
         $this->switchPlayer();
     }
 
+    /**
+     * Vérifie si le roi d'une couleur donnée est en échec.
+     *
+     * @param PieceColor $color La couleur du roi à vérifier
+     * @return bool Vrai si le roi de cette couleur est en échec
+     */
     public function isCheck(PieceColor $color): bool
     {
         $kingPosition = $this->board->getKingPosition($color);
@@ -109,6 +143,13 @@ class Game
         return false;
     }
 
+    /**
+     * Détermine si le mouvement correspond à une prise en passant valide.
+     *
+     * @param Piece $piece Le pion qui tente le mouvement
+     * @param Move  $move  Le mouvement à évaluer
+     * @return bool Vrai si le mouvement est une prise en passant légale
+     */
     private function isEnPassant(Piece $piece, Move $move): bool
     {
         if ($piece->getType() !== PieceType::PAWN) {
@@ -128,6 +169,13 @@ class Game
             && $move->getTo()->equals($this->enPassantTarget);
     }
 
+    /**
+     * Exécute la capture en passant en supprimant le pion capturé et en déplaçant le pion attaquant.
+     *
+     * @param Piece $piece Le pion qui effectue la prise en passant
+     * @param Move  $move  Le mouvement de prise en passant
+     * @return void
+     */
     private function executeEnPassant(Piece $piece, Move $move): void
     {
         $capturedPawnRow = $piece->getColor() === PieceColor::WHITE
@@ -138,6 +186,13 @@ class Game
         $this->board->movePiece($move->getFrom(), $move->getTo());
     }
 
+    /**
+     * Calcule la case cible de prise en passant après un double pas d'un pion.
+     *
+     * @param Piece $piece Le pion qui vient de se déplacer
+     * @param Move  $move  Le mouvement effectué
+     * @return Position|null La case en passant disponible, ou null si non applicable
+     */
     private function resolveEnPassantTarget(Piece $piece, Move $move): ?Position
     {
         if ($piece->getType() !== PieceType::PAWN) {
@@ -157,12 +212,24 @@ class Game
         return new Position($targetRow, $move->getTo()->getColumn());
     }
 
+    /**
+     * Vérifie si un pion peut être promu (a atteint la rangée opposée).
+     *
+     * @param Piece $piece La pièce à vérifier
+     * @return bool Vrai si la pièce est un pion en position de promotion
+     */
     private function isPromotable(Piece $piece): bool
     {
         return $piece->getType() === PieceType::PAWN
             && ($piece->getPosition()->getRow() === 0 || $piece->getPosition()->getRow() === 7);
     }
 
+    /**
+     * Promeut un pion en reine à sa position courante.
+     *
+     * @param Piece $piece Le pion à promouvoir
+     * @return void
+     */
     private function promote(Piece $piece): void
     {
         $piecePosition = $piece->getPosition();
@@ -172,6 +239,11 @@ class Game
         $this->board->placePiece($queen);
     }
 
+    /**
+     * Place toutes les pièces des deux couleurs à leur position initiale standard.
+     *
+     * @return void
+     */
     private function setupPieces(): void
     {
         $backRow = [
@@ -204,11 +276,23 @@ class Game
         }
     }
 
+    /**
+     * Passe le tour au joueur adverse.
+     *
+     * @return void
+     */
     private function switchPlayer(): void
     {
         $this->currentPlayer = $this->currentPlayer->opposite();
     }
 
+    /**
+     * Exécute le roque si les conditions sont réunies (roi et tour non bougés, chemin libre).
+     *
+     * @param Move $move Le mouvement de roque demandé
+     * @return void
+     * @throws InvalidMoveException Si le roque est impossible
+     */
     private function castling(Move $move): void
     {
         $row = $this->currentPlayer === PieceColor::WHITE ? 7 : 0;
