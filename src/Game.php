@@ -1,0 +1,151 @@
+<?php
+
+namespace Chess\Src;
+
+use Chess\Src\Enum\PieceColor;
+use Chess\Src\Enum\PieceType;
+use Chess\Src\Exception\InvalidMoveException;
+use Chess\Src\Exception\NoPieceException;
+use Chess\Src\Exception\OccupiedByAllyException;
+use Chess\Src\Exception\WrongTurnException;
+use Chess\Src\Factory\PieceFactory;
+
+class Game
+{
+    private Board $board;
+    private PieceColor $currentPlayer;
+    private PieceFactory $pieceFactory;
+
+    public function __construct()
+    {
+        $this->board = new Board();
+        $this->currentPlayer = PieceColor::WHITE;
+        $this->pieceFactory = new PieceFactory();
+    }
+
+    public function start(): void
+    {
+        $this->setupPieces();
+    }
+
+    public function getBoard(): Board
+    {
+        return $this->board;
+    }
+
+    public function getCurrentPlayer(): PieceColor
+    {
+        return $this->currentPlayer;
+    }
+
+    public function play(Move $move): void
+    {
+        $piece = $this->board->getPieceAt($move->getFrom());
+
+        if ($piece === null) {
+            throw new NoPieceException("Aucune pièce en " . $move->getFrom()->toKey());
+        }
+
+        if ($piece->getColor() !== $this->currentPlayer) {
+            throw new WrongTurnException("C'est au tour des " . ($this->currentPlayer === PieceColor::WHITE ? "blancs" : "noirs"));
+        }
+        if ($piece->getType() === PieceType::KING && abs($move->getFrom()->getColumn() - $move->getTo()->getColumn()) === 2) {
+            $this->castling($move);
+            $this->switchPlayer();
+            return;
+
+        }
+        $targetPiece = $this->board->getPieceAt($move->getTo());
+        if ($targetPiece !== null && $targetPiece->getColor() === $this->currentPlayer) {
+            throw new OccupiedByAllyException("La case cible est occupée par une pièce alliée");
+        }
+
+        if (!$piece->canMove($this->board, $move->getTo())) {
+            throw new InvalidMoveException("Déplacement invalide pour " . $piece->getType()->name);
+        }
+
+        $this->board->movePiece($move->getFrom(), $move->getTo());
+        $this->switchPlayer();
+    }
+
+    public function isCheck(PieceColor $color): bool
+    {
+        $kingPosition = $this->board->getKingPosition($color);
+
+        if ($kingPosition === null) {
+            return false;
+        }
+
+        $opponentColor = $color->opposite();
+
+        foreach ($this->board->getPieces() as $piece) {
+            if ($piece->getColor() !== $opponentColor) {
+                continue;
+            }
+
+            if ($piece->canMove($this->board, $kingPosition)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private function setupPieces(): void
+    {
+        $backRow = [
+            PieceType::ROOK,
+            PieceType::KNIGHT,
+            PieceType::BISHOP,
+            PieceType::QUEEN,
+            PieceType::KING,
+            PieceType::BISHOP,
+            PieceType::KNIGHT,
+            PieceType::ROOK,
+        ];
+
+        foreach ($backRow as $col => $type) {
+            $this->board->placePiece(
+                $this->pieceFactory->create($type, PieceColor::BLACK, new Position(0, $col))
+            );
+            $this->board->placePiece(
+                $this->pieceFactory->create($type, PieceColor::WHITE, new Position(7, $col))
+            );
+        }
+
+        for ($col = 0; $col < 8; $col++) {
+            $this->board->placePiece(
+                $this->pieceFactory->create(PieceType::PAWN, PieceColor::BLACK, new Position(1, $col))
+            );
+            $this->board->placePiece(
+                $this->pieceFactory->create(PieceType::PAWN, PieceColor::WHITE, new Position(6, $col))
+            );
+        }
+    }
+
+    private function switchPlayer(): void
+    {
+        $this->currentPlayer = $this->currentPlayer->opposite();
+    }
+
+    private function castling(Move $move): void
+    {
+        $row = $this->currentPlayer === PieceColor::WHITE ? 7 : 0;
+        $rookColumn = $move->getTo()->getColumn() === 6 ? 7 : 0;
+        $rook = $this->board->getPieceAt(new Position($row, $rookColumn));
+        $king = $this->board->getPieceAt($move->getFrom());
+        $pathClear = $this->board->isPathClear($king->getPosition(), $rook->getPosition());
+
+        if ($rook === null || $king->getHasMoved() || $rook->getHasMoved() || !$pathClear) {
+            throw new InvalidMoveException();
+        }
+
+        if ($move->getTo()->getColumn() === 6) {
+            $this->board->movePiece($king->getPosition(), new Position($row, 6));
+            $this->board->movePiece($rook->getPosition(), new Position($row, 5));
+        } else {
+            $this->board->movePiece($king->getPosition(), new Position($row, 2));
+            $this->board->movePiece($rook->getPosition(), new Position($row, 3));
+        }
+    }
+}
